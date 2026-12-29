@@ -1,0 +1,45 @@
+# Historical lineups
+
+A championship reader retains one driver identity across transfers, can inspect
+earlier GP entry relationships, and does not lose classified drivers who missed a GP.
+
+## Sub-features
+
+- `transfer` — Aero moves from Red to Blue while retaining the driver identity.
+- `substitute-return` — Cedar replaces Birch for one round; Birch returns later.
+- `historical-photo` — an old entry still references its old team while the driver
+  record supplies the latest photo.
+- `inactive-sprint-only` — official WDC rows can exist without a matching GP entry.
+- `independent-wcc` — team totals are not reconstructed from current driver totals.
+
+## How to get to it (user POV)
+
+- Query the seeded PostgreSQL relationships after migration.
+- The supported automated entry is the existing historical-fixture SQL tests.
+  Production history endpoints and their fallback selection are not built yet.
+
+## Driving it with Docker Compose and Pytest
+
+Preconditions: complete Launch and Doctor. The fictional seed contains Aero,
+Birch, Cedar, Dusk, Echo, both seasons, and the Example Sprint weekend.
+
+- **Drive history.** Run
+  `docker compose -p $project --profile test run --rm --no-deps --volume "${evidence}:/evidence" tests pytest -v tests/test_schema.py::test_fixture_relationships_and_current_photo tests/test_schema.py::test_wcc_is_independent_of_current_driver_totals --junitxml=/evidence/history.xml`.
+  Require exit 0 and both tests passing.
+- **Observe relationships.** The real SQL reads Aero's Red/Red/Blue entries with
+  numbers 12/13/14 and the same latest Blue photo, then Birch/Cedar/Birch entries.
+- **Observe retained classification.** The standings LEFT JOIN keeps classified
+  drivers without GP entries and preserves supplied position order.
+- **Observe independent WCC.** The test reads team totals alongside current-driver
+  sums and asserts the deliberately different fixture values. It does not compute
+  official WCC totals as application behavior.
+
+## Gotchas
+
+- A DNS entry is documented in the seed, not stored as a DNS result field. Entry
+  does not prove a start or finish. Do not claim this journey verifies race results.
+- Fixtures live only inside each test schema. Public or development tables being
+  empty does not mean the seed failed.
+- Missing fictional identities/events must fail with the missing precondition;
+  do not change expected results to match an incomplete seed.
+- These are storage joins, not proof of future latest-round/fallback API queries.

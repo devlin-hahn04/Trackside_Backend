@@ -1,0 +1,48 @@
+name: trackside-backend
+services:
+  dev-db:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: trackside_dev
+      POSTGRES_USER: trackside_dev
+      POSTGRES_PASSWORD: ${DEV_DB_PASSWORD:?Set DEV_DB_PASSWORD in .env}
+    command: ["postgres", "-c", "cluster_name=trackside-development"]
+    ports:
+      - "127.0.0.1:${DEV_DB_PORT:-55432}:5432"
+    volumes:
+      - dev-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trackside_dev -d trackside_dev"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  runner:
+    build: .
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-}
+    profiles: [dev]
+  test-db:
+    image: postgres:17-bookworm
+    profiles: [test]
+    environment:
+      POSTGRES_DB: trackside_test
+      POSTGRES_USER: trackside_test
+      POSTGRES_PASSWORD: isolated-test-only
+    command: ["postgres", "-c", "cluster_name=trackside-isolated-test"]
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trackside_test -d trackside_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  tests:
+    build: .
+    profiles: [test]
+    environment:
+      TEST_DATABASE_URL: postgresql://trackside_test:isolated-test-only@test-db:5432/trackside_test
+    depends_on:
+      test-db:
+        condition: service_healthy
+volumes:
+  dev-data:

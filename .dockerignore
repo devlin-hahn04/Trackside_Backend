@@ -1,0 +1,14 @@
+.git
+.gstack
+.env
+.env.*
+**/.env
+**/.env.*
+**/__pycache__
+**/.pytest_cache
+**/*.egg-info
+.venv
+build
+dist
+docs
+.artifacts
