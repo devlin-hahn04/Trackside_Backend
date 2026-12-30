@@ -1,8 +1,9 @@
-# Trackside database foundation
+# Trackside database and read queries
 
 Milestone 1 stores calendars, GP entry lineups and independently supplied WDC/WCC
-snapshots in eight PostgreSQL tables. Python 3.12 runs Alembic and Pytest in Docker;
-PostgreSQL 17 stores the data. No host Python installation is needed.
+snapshots in eight PostgreSQL tables. Milestone 2 adds production SQL queries and
+native Python handlers. Python 3.12 runs in Docker with PostgreSQL 17; no host
+Python installation is needed. HTTP endpoints are Milestone 3.
 
 ## Local setup (Windows PowerShell)
 
@@ -68,7 +69,8 @@ connections use the same deadlines. These are local defaults, not service SLAs.
 
 `migrations/versions/0001_initial_schema.py` is the sole schema definition. It
 contains manually authored raw SQL, named keys/checks, restrictive foreign-key
-deletes and entry/circuit lookup indexes. SQLAlchemy is Alembic plumbing only.
+deletes and entry/circuit lookup indexes. SQLAlchemy supplies migration execution
+and URL parsing, not application ORM queries.
 Database credentials are passed as a URL object, never interpolated through INI.
 
 - Integer identity IDs remain stable; seasons use a `SMALLINT` year key limited
@@ -98,7 +100,57 @@ Future writers must validate complete payloads and publish both tables plus race
 metadata in one transaction. Production ingestion, freshness/replay rules and
 source authenticity are not implemented by these tests.
 
-The approved domain and later milestones are described in
+## Production reads (Milestone 2)
+
+`src/trackside/handlers.py` is the application entry point. Each call opens one
+connection and one repeatable-read, read-only transaction through `db.py`.
+`dao.py` uses parameterized SQL on that supplied connection. It never opens or
+commits its own connection, and does not perform one query per driver.
+
+| Handler | Selection |
+|---|---|
+| `list_seasons()` | All stored seasons, newest first. |
+| `get_wdc(season, round=None)` | Official driver standings; explicit round or highest published official round. |
+| `get_wcc(season, round=None)` | Independent official constructor standings with the same selection rules. |
+| `list_constructors(season)` | Season-specific team identities and branding. |
+| `get_constructor_drivers(season, constructor_id, round=None)` | Published GP entries, defaulting to the standings round. |
+| `list_drivers(season)` | Drivers referenced by published standings or GP entries, including inactive classified drivers. |
+| `get_driver_entries(season, driver_id)` | Published GP entry history in that season. |
+| `get_calendar(season)` | All races, including cancellations and unknown times. |
+| `get_next_race(season)` | Known-time event retained until completed plus post-race standings; no candidate returns `None`. |
+
+Handlers return dictionaries with `status`, `selection`, `publication`, and `data`.
+Standings/lineups that are not published return `status='not_published'` with an
+empty list. Existing empty collections are `available`. Unknown resources raise
+`handlers.ResourceNotFound` with a resource-specific `code`; malformed selections
+raise `ValueError`. Database errors propagate rather than becoming empty success.
+Season and round bounds match `SMALLINT`; IDs match PostgreSQL `INTEGER`.
+
+Points stay `Decimal`, timestamps stay timezone-aware `datetime`, and absent
+values are `None`. JSON encoding and HTTP status mapping belong to Milestone 3.
+WDC entries keep `represented_team`/`represented_number` separate from
+`display_team`/`display_number`/`display_source`. An unknown lineup never exposes
+its provisional rows. Fallback uses only earlier published entries in the same
+season; current driver photos remain independent of historical team membership.
+
+To exercise the actual handlers against guarded synthetic storage:
+
+```powershell
+docker compose --profile test run --build --rm tests pytest -v tests/test_queries.py tests/test_read_connection.py tests/test_transactions.py
+```
+
+Development tables are not automatically seeded. To inspect stored seasons in
+your already migrated development database:
+
+```powershell
+docker compose --profile dev run --rm runner python -c "from trackside.handlers import list_seasons; print(list_seasons())"
+```
+
+An empty `data` list is expected until seasons are loaded. Runtime tests use real
+application connections to the verified per-test schema through standard
+PostgreSQL URL options; the destructive-test target guard is unchanged.
+
+The approved domain and milestone delivery records are described in
 [`docs/db-design-walkthrough.md`](docs/db-design-walkthrough.md) and
 [`docs/implementation-plan.md`](docs/implementation-plan.md).
 

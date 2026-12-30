@@ -57,3 +57,35 @@ def test_complete_update_commits_atomically_with_repeatable_read(sandbox):
             assert after[2][2] > before[2][2]
             assert snapshot(reader) == before
         assert snapshot(reader) == after
+
+
+@pytest.mark.parametrize("operation,query", [("get_wdc", "wdc"), ("get_wcc", "wcc"),
+                                             ("get_constructor_drivers", "constructor_drivers")])
+def test_actual_handler_snapshot_during_publication(read_target, monkeypatch, operation, query):
+    from trackside import dao, handlers
+
+    connect, _, _ = read_target
+    args = (2026, 2) if operation == "get_constructor_drivers" else (2026,)
+    before = getattr(handlers, operation)(*args)
+    original = getattr(dao, query)
+
+    def publish_between_metadata_and_payload(connection, *query_args):
+        with connect() as writer, writer.transaction():
+            writer.execute("UPDATE driver_standings SET points=points-1.00001 WHERE race_id=3")
+            writer.execute("UPDATE constructor_standings SET points=points-2.00002 WHERE race_id=3")
+            writer.execute("UPDATE round_lineup SET driver_number=15 WHERE race_id=3 AND driver_id=1")
+            writer.execute("""UPDATE race SET standings_stage='post_race', status='completed',
+                standings_updated_at='2026-03-16Z', lineup_published_at='2026-03-16Z' WHERE race_id=3""")
+        return original(connection, *query_args)
+
+    monkeypatch.setattr(dao, query, publish_between_metadata_and_payload)
+    assert getattr(handlers, operation)(*args) == before
+    monkeypatch.setattr(dao, query, original)
+    after = getattr(handlers, operation)(*args)
+    assert after["publication"]["standings_stage"] == "post_race"
+    assert after["publication"]["standings_updated_at"] > before["publication"]["standings_updated_at"]
+    if operation == "get_constructor_drivers":
+        assert after["data"][0]["driver_number"] == 15
+    else:
+        delta = Decimal("1.00001" if operation == "get_wdc" else "2.00002")
+        assert after["data"][0]["points"] == before["data"][0]["points"] - delta

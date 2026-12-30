@@ -341,23 +341,25 @@ These can be added if the application needs them. They are not required to displ
 
 ## 11. Local validation and implementation status
 
-Milestone 1 implements the schema, synthetic fixtures, and integration tests using real PostgreSQL 17 and Python 3.12 in Docker. See [README.md](../README.md) for setup and test commands. The read queries, HTTP API, scraper, and frontend integration remain later milestones.
+Milestone 1 implements the schema and synthetic fixtures. Milestone 2 implements production read queries, native handlers, and consistent read snapshots, tested against real PostgreSQL 17 with Python 3.12 in Docker. See [README.md](../README.md) for setup, handler signatures, and test commands. HTTP, scraper, and frontend integration remain later milestones.
 
-The foundation checks cover storage behavior and synthetic SQL scenarios for:
+The database and read-layer checks cover:
 
 - Transfers, substitutes, returning drivers, DNS entrants, and number changes.
 - Same-season enforcement, combined primary keys, and unique racing numbers.
 - Standings retained for drivers without GP entries, including sprint-only participants.
 - Unknown entry status before complete lineup publication.
-- Same-season historical relationships; production fallback selection and future-data exclusion belong to the later query tests.
+- Same-season historical relationships and production display fallback that excludes future, unpublished, and other-season entries.
 - Historical team information alongside the latest supplied photo.
 - Ranked and explicitly unranked/excluded championship entries.
 - Independent lineup and standings publication.
 - Sprint-to-race updates, official corrections that reduce points, and transaction rollback.
 - Cancelled events, revised round numbers, and events without assigned rounds.
-- Separate lineup/standings publication metadata; season-specific response states and default lineup selection belong to the later query/API tests.
-- Calendar storage for completed and unpublished events; the next-race selection rule belongs to the later query tests.
+- Separate lineup/standings publication metadata, season-specific native response states, and default constructor lineups matching the standings round.
+- Calendar revisions and the production next-race selection rule, including completed events held until post-race publication.
+- Actual handler reads that remain consistent when an independent writer commits between metadata and payload queries.
+- Managed read contexts that reject writes, preserve exact values and schema options, enforce deadlines, and close on success or error.
 
 The [implementation plan and engineering review](implementation-plan.md) locks the flat Router–Handler–DAO structure, schema/classification rules, decimal representation, response states, untimed-postponement behavior, transaction boundaries, and test sequence. Source freshness and ingestion mechanics remain deferred; the schema alone does not guarantee them.
 
-The schema and Milestone 1 tests are implemented. This is not a claim that production query, API, or ingestion behavior is implemented; those remain in the [implementation plan](implementation-plan.md).
+The schema and production Python read layer are implemented. Handler results retain native `Decimal`, aware timestamps, and `None`; HTTP/JSON serialization belongs to Milestone 3. No new tables or migration were needed for M2, so the ER diagram remains unchanged. API and ingestion work remain in the [implementation plan](implementation-plan.md).

@@ -1,6 +1,6 @@
 # Trackside verification map
 
-This is the maintained map for the implemented database foundation. Read
+This is the maintained map for the database foundation and production read layer. Read
 [SKILL.md](../SKILL.md) for launch, doctor, evidence, and cleanup. Each feature
 recipe uses that run's concrete `$project` and `$evidence` values.
 
@@ -18,8 +18,8 @@ recipe uses that run's concrete `$project` and `$evidence` values.
 - Use named tests/files below. Do not replace a failing journey with a convenient
   passing test or remove a seed precondition to get green.
 - Check exit codes immediately. Record feature IDs, actions, and observed state.
-- Full verification runs all four current test files; feature selection alone is
-  partial proof. Later production queries/API routes need new feature entries.
+- Full verification runs all six current test files; feature selection alone is
+  partial proof. Later HTTP routes need new feature entries.
 - Use distinct JUnit filenames for focused runs so evidence is not overwritten.
 - Missing fixtures/preconditions are failures with a reason in the feature's
   Gotchas, not permission to weaken assertions.
@@ -33,4 +33,9 @@ recipe uses that run's concrete `$project` and `$evidence` values.
 - [Historical lineups](historical-lineups.md) — transfers, returns, GP entries,
   current photos, inactive standings rows, and independent WCC totals.
 - [Snapshot transactions](snapshot-transactions.md) — independent publication
-  metadata, failed-write rollback, atomic visibility, and repeatable reads.
+  metadata, failed-write rollback, actual handler snapshots, direct write refusal,
+  and connection cleanup.
+- [Production read queries](read-queries.md) — actual standings/entry handlers,
+  selection states, historical display fallback, and native result contracts.
+- [Calendar selection](calendar-selection.md) — actual calendar/next-race handlers,
+  rescheduling, held current events, and no-candidate behavior.

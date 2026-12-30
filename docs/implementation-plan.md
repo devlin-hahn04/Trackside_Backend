@@ -1,6 +1,6 @@
 # Trackside-API implementation plan and engineering review
 
-Status: MILESTONE 1 IMPLEMENTED AND VERIFIED. T1/T2 are complete; M2/M3 have not started. The engineering-review baseline below predates implementation. Its historical gstack logging failure is separate from the working application toolchain.
+Status: MILESTONES 1 AND 2 IMPLEMENTED AND VERIFIED. T1–T5 are complete; M3 has not started. The engineering-review baseline below predates implementation. Its historical gstack logging failure is separate from the working application toolchain.
 Date: 2026-12-28
 Branch: main (no commits yet)
 Review target: `docs/db-design-walkthrough.md` and the architecture agreed in this conversation.
@@ -68,7 +68,7 @@ Migration revisions are the sole schema source of truth. Do not maintain a secon
 
 Define local development/test database separation, environment examples, a manually authored initial Alembic revision, synthetic data, and PostgreSQL constraint/invariant tests. No frontend or scraper dependencies.
 
-### M2 — Verified read queries
+### M2 — Verified read queries (complete)
 
 Implement SQL for explicit-season selection, latest and historical WDC/WCC, GP entry/fallback display, constructor lineups, calendar, and next-race selection. Test against synthetic PostgreSQL records before HTTP wiring.
 
@@ -546,17 +546,17 @@ Synthesized from this review's specification gaps and required proof of the appr
   - Files: `alembic.ini`, `migrations/`, `tests/test_schema.py`, `tests/fixtures/synthetic.sql`.
   - Implement the eight tables, named constraints/indexes, classification codes, finite NUMERIC, and synthetic scenarios.
   - Verify: `alembic upgrade head` on isolated empty storage; `pytest tests/test_schema.py`; verify failure rollback and restrictive deletion behavior.
-- [ ] **T3 (P1; human ~3–5h / agent ~1–2h) — Standings and entry projection queries**
+- [x] **T3 (P1; human ~3–5h / agent ~1–2h) — Standings and entry projection queries**
   - Surfaced by: A2/A3, F2/F3, and the approved historical/fallback contract.
   - Files: `src/trackside/dao.py`, `tests/test_queries.py`.
   - Implement season/round lookup, WDC/WCC official ordering, GP entries, constructor lists, historical/latest-photo projection, and truthful fallback states.
   - Verify: `pytest tests/test_queries.py` with transfers, DNS, inactive/sprint-only classification, unpublished lineups, and cross-season/future fallback adversaries.
-- [ ] **T4 (P1; human ~2–3h / agent ~30–60min) — Calendar and featured-event queries**
+- [x] **T4 (P1; human ~2–3h / agent ~30–60min) — Calendar and featured-event queries**
   - Surfaced by: A1 and F4.
   - Files: `src/trackside/dao.py`, `tests/test_queries.py`.
   - Implement revised calendar, season-specific selection, held completed/awaiting-publication events, postponed-event exclusion, rescheduling, and empty result.
   - Verify: calendar/next-race parameterized cases in `pytest tests/test_queries.py`; inspect representative query plans without enforcing planner snapshots.
-- [ ] **T5 (P1; human ~2–4h / agent ~45–90min) — Transaction boundary and concurrent-read proof**
+- [x] **T5 (P1; human ~2–4h / agent ~45–90min) — Transaction boundary and concurrent-read proof**
   - Surfaced by: approved combined publication requirement and F5.
   - Files: `src/trackside/db.py`, `src/trackside/handlers.py`, `tests/test_transactions.py`.
   - Implement read snapshot/lifecycle and test atomic synthetic write publication using separate connections. No production ingestion endpoint or freshness engine.
@@ -674,6 +674,54 @@ Verified against Docker Desktop's Linux engine:
 The test runner verifies both configured and connected test identities before test schema creation or cleanup. Individual tests use isolated schemas. Fixtures are loaded only into test schemas, not automatically into development storage.
 
 This completes M1 only. Production DAO/handler queries, the HTTP API, source completeness/freshness checks, and production ingestion are not implemented. The transaction tests prove the synthetic database boundary, not a future ingestion service. Bun is not required to build or test this milestone.
+
+## Milestone 2 delivery record
+
+`src/trackside/dao.py`, `db.py`, and `handlers.py` implement the native production
+read layer. No schema, dependency, or HTTP-route change was required. The current
+ER diagram and migration `0001` remain valid.
+
+- The nine handlers listed in README implement seasons, WDC/WCC, constructor
+  lists/entries, driver lists/history, calendars, and next-race selection.
+- Results are native dictionaries with status/selection/publication/data.
+  `ResourceNotFound` distinguishes unknown resources, while known unpublished
+  selections return `not_published`; database failures propagate.
+- Official positions drive ordering. Historical GP teams remain separate from
+  latest photos and labelled earlier-entry display fallback. Hidden lineup rows
+  cannot become current entries or leak into fallback/season-driver lists.
+- Each handler enters one managed repeatable-read, read-only context. Direct
+  context users also receive an active read-only transaction; they do not need a
+  second transaction block. The context closes on success or exception.
+- Tests exercise real handler reads while an independent writer commits between
+  metadata and payload queries. They verify within-response consistency, not a
+  snapshot shared by separate HTTP requests.
+- The application URL preserves PostgreSQL search-path options and percent-encoded
+  credentials; connection/query/lock deadlines remain 5s/10s/3s. Test mutation
+  guards remain unchanged. Season/round validation matches SMALLINT, while IDs
+  retain the INTEGER range.
+- Native points remain Decimal and timestamps remain aware datetime. JSON strings
+  and HTTP statuses are still the M3 transport contract, not implemented endpoints.
+
+Independent parent verification used a fresh owned Docker project, separate from
+both development and worker verification projects. The focused production-query
+recipe passed **48 cases**. The complete M1+M2 suite passed **194 tests**, with no
+failures, errors, or skips. The full suite includes the EXPLAIN diagnostic; that
+diagnostic is not additional behavioral coverage or a performance benchmark.
+
+Full JSON EXPLAIN trees for actual WDC, WCC, and next-race SQL were retained in
+JUnit and inspected. Existing M1 indexes were used; no new index or production
+performance claim was justified at synthetic-fixture scale.
+
+Evidence is under `.artifacts/verification/m2-4c14b5b1eb42/`, including commands,
+focused/full JUnit output, query-plan summary, and cleanup state. Inspection found
+zero temporary test schemas and public revision `0001`; the owned container and
+network were removed and evidence survives on the host. Earlier failed worker
+iterations are preserved separately with their fixes; they are not reported as
+passing runs.
+
+The verification skill and feature map now cover actual M2 queries, calendar
+selection, and handler/read-context concurrency. M3 HTTP, ingestion/source policy,
+and cloud deployment remain unimplemented.
 
 ## GSTACK REVIEW REPORT
 
