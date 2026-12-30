@@ -10,5 +10,6 @@ verification instances separate from the user's development instance. Record
 what ran, its result, and what remains unverified. Never print real environment
 files, credentials, or full development connection URLs into evidence.
 
-Milestone 1 is implemented. Production read queries, HTTP endpoints, and ingestion
-are later milestones. Do not describe passing storage tests as API or scraper proof.
+Milestones 1 and 2 are implemented, including production read queries and native
+handlers. HTTP endpoints and ingestion are later milestones. Do not describe
+passing database/query tests as HTTP API or scraper proof.

@@ -1,12 +1,12 @@
 ---
 name: verify-trackside-db
-description: Verify Trackside's PostgreSQL database foundation through Docker Compose, the Alembic CLI, and real PostgreSQL integration tests. Use after schema, migration, fixture, environment, or test changes and when Poteto mode needs the project's testing manual.
+description: Verify Trackside's PostgreSQL foundation and production read queries through Docker Compose, Alembic, native handlers, and real PostgreSQL integration tests. Use after schema, migration, query, handler, fixture, environment, or test changes and when Poteto mode needs the project's testing manual.
 ---
 
 # Verify Trackside database
 
 Read [the feature index](features/README.md) before choosing checks. This skill
-covers the implemented Milestone 1 database surface. There is no HTTP server or
+covers the implemented Milestone 1 database and Milestone 2 read surface. There is no HTTP server or
 browser UI to drive yet. The existing harness is Docker Compose, Alembic, psql,
 and Pytest. Do not add a wrapper framework or weaken the test-target guard.
 
@@ -110,7 +110,7 @@ revision files and feature map, not by accepting arbitrary doctor output.
 ## Drive
 
 Use exact feature commands from the index. A focused command is useful during a
-fix, but does not replace the full suite for final Milestone 1 verification:
+fix, but does not replace the full suite for final database/read-layer verification:
 
 ```powershell
 if (-not (Test-Path -LiteralPath $evidence)) { throw 'Evidence directory is missing' }
@@ -118,14 +118,21 @@ docker compose -p $project --profile test run --rm --no-deps --volume "${evidenc
 if ($LASTEXITCODE -ne 0) { throw 'Trackside database verification failed' }
 ```
 
-Require all collected tests to pass. The established M1 baseline is 135 tests;
-the count is context, not a fixed success gate. Unexpected skips, zero collected
+Require all collected tests to pass. M1 delivered 135 tests; M1+M2 currently has
+194. These are historical baselines, not fixed success gates. Unexpected skips, zero collected
 tests, or a failed target guard are not a pass.
 
 `tests/conftest.py` checks the URL and connected database/role/cluster/version/
 address before test schema creation or cleanup. Each storage test migrates and
 seeds a unique schema. Failed SQL cases use savepoints; transaction scenarios use
 independent connections. Do not override these boundaries for convenience.
+
+For M2, the `read_target` fixture derives an application `DATABASE_URL` with a
+generated schema search path only after the administrative test target is
+verified. Production handlers open real connections into that schema. Do not
+weaken the admin guard's query-option rejection or point handlers at development
+to make a query test pass. `db.read_connection()` starts the read-only snapshot;
+callers do not need a second `connection.transaction()` block.
 
 After driving, inspect cleanup side effects before stopping PostgreSQL:
 
@@ -155,8 +162,12 @@ record that fact and `git status --short` rather than inventing a commit ID.
 
 Use the real CLI and PostgreSQL. Mocked connection identities test the refusal
 boundary only; they are not database integration proof. Fixture joins and
-synthetic write transactions prove storage behavior, not production DAO/API,
-DNS results, source completeness, ingestion freshness, or authentication.
+synthetic write transactions prove storage behavior. M2 tests also call the real
+DAO and handlers and interleave real writers with handler reads. Neither proves
+HTTP/JSON, DNS results, source completeness, ingestion freshness, or authentication.
+`test_representative_plans` records full JSON EXPLAIN trees for the actual WDC,
+WCC, and next-race SQL in JUnit properties. Treat plans as diagnostics, not
+benchmarks or additional behavioral coverage; do not assert exact planner nodes.
 
 Observe isolation, do not trust its name: the owned project's service list must
 not contain `dev-db`, test schemas must be gone, and cleanup must leave no owned

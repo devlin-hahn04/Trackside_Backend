@@ -96,3 +96,12 @@ def db(sandbox):
     with connect() as connection:
         with connection.transaction(force_rollback=True):
             yield connection
+
+
+@pytest.fixture
+def read_target(sandbox, test_target, monkeypatch):
+    """Route real application connections into the already verified seeded schema."""
+    _, _, schema = sandbox
+    url = make_url(test_target).update_query_dict({"options": "-c search_path=" + schema})
+    monkeypatch.setenv("DATABASE_URL", url.render_as_string(hide_password=False))
+    return sandbox
