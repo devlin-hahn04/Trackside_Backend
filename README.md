@@ -1,9 +1,10 @@
-# Trackside database and read queries
+# Trackside read API
 
 Milestone 1 stores calendars, GP entry lineups and independently supplied WDC/WCC
 snapshots in eight PostgreSQL tables. Milestone 2 adds production SQL queries and
-native Python handlers. Python 3.12 runs in Docker with PostgreSQL 17; no host
-Python installation is needed. HTTP endpoints are Milestone 3.
+native Python handlers. Milestone 3 exposes nine read-only FastAPI endpoints with
+typed JSON responses. Python 3.12 runs in Docker with PostgreSQL 17; no host
+Python installation is needed.
 
 ## Local setup (Windows PowerShell)
 
@@ -26,6 +27,64 @@ safe. Development data persists in the project-specific `dev-data` named volume.
 The optional host connection is bound only to `127.0.0.1`, on port `55432` by
 default. Change `DEV_DB_PORT` in `.env` if occupied. Container connections use
 `dev-db:5432` regardless of the host port.
+
+## Run the API (Milestone 3)
+
+After the setup and explicit migration above:
+
+```powershell
+docker compose --profile dev up -d --build api
+Invoke-RestMethod 'http://127.0.0.1:8000/api/v1/seasons'
+```
+
+The API is bound to `127.0.0.1:8000`. Interactive documentation is at
+`http://127.0.0.1:8000/docs`; the generated contract is at
+`http://127.0.0.1:8000/openapi.json`. The API uses the same explicit
+`DATABASE_URL` as the migration runner and waits for a healthy development
+database. Startup does not migrate or seed it. An empty seasons list is expected
+until data is loaded.
+
+| GET route | Selection |
+|---|---|
+| `/api/v1/seasons` | All stored seasons, newest first. |
+| `/api/v1/standings/wdc` | Required `season`; optional `round`. |
+| `/api/v1/standings/wcc` | Required `season`; optional `round`. |
+| `/api/v1/races` | Required `season`. |
+| `/api/v1/races/next` | Required `season`. |
+| `/api/v1/constructors` | Required `season`. |
+| `/api/v1/constructors/{constructor_id}/drivers` | Required `season`; optional `round`. |
+| `/api/v1/drivers` | Required `season`. |
+| `/api/v1/drivers/{driver_id}/entries` | Required `season`. |
+
+All successful responses contain `status`, `selection`, `publication`, and
+`data`. Omitting `round` selects the latest published official round, including
+for constructor lineups. An explicit unpublished round never falls back.
+Seasons are limited to 2014–32767, rounds to 1–32767, and IDs to 1–2147483647.
+
+- **200:** `status="available"`, or `status="not_published"` with `data=[]`
+  for known unpublished standings/lineups. Known empty collections are available;
+  no next-race candidate has `data=null`.
+- **404:** `{"error":{"code":"season_not_found"}}`, with analogous
+  `round_not_found`, `driver_not_found`, and `constructor_not_found` codes.
+- **422:** FastAPI's standard validation `detail` for missing or malformed inputs.
+- **503:** `{"error":{"code":"database_unavailable"}}` for database connection
+  failures and query cancellation. SQL programming failures remain server errors.
+
+Points and populated NUMERIC coordinates are decimal strings. Points preserve
+their exact finite value, including negative corrections, without fixed-scale
+rounding. Dates are timezone-aware ISO 8601 strings; unknown values remain JSON
+null. Each synchronous request uses the existing handler-owned read snapshot and
+closes its connection before serialization. There is no startup connection pool
+or automatic migration.
+
+```powershell
+docker compose --profile test run --build --rm tests pytest -v tests/test_api.py
+```
+
+These tests drive the actual ASGI application through HTTP requests with real,
+isolated PostgreSQL connections. They verify all routes, generated OpenAPI,
+serialization, validation, sanitized connection/query failures, and connection
+cleanup. They do not require a running development API.
 
 ## Isolated integration tests
 
@@ -102,7 +161,7 @@ source authenticity are not implemented by these tests.
 
 ## Production reads (Milestone 2)
 
-`src/trackside/handlers.py` is the application entry point. Each call opens one
+`src/trackside/handlers.py` is the native read entry point. Each call opens one
 connection and one repeatable-read, read-only transaction through `db.py`.
 `dao.py` uses parameterized SQL on that supplied connection. It never opens or
 commits its own connection, and does not perform one query per driver.
@@ -127,7 +186,8 @@ raise `ValueError`. Database errors propagate rather than becoming empty success
 Season and round bounds match `SMALLINT`; IDs match PostgreSQL `INTEGER`.
 
 Points stay `Decimal`, timestamps stay timezone-aware `datetime`, and absent
-values are `None`. JSON encoding and HTTP status mapping belong to Milestone 3.
+values are `None`. `schemas.py` handles JSON serialization, `routes.py` declares
+the HTTP inputs/responses, and `main.py` maps errors for Milestone 3.
 WDC entries keep `represented_team`/`represented_number` separate from
 `display_team`/`display_number`/`display_source`. An unknown lineup never exposes
 its provisional rows. Fallback uses only earlier published entries in the same

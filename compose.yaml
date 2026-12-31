@@ -21,6 +21,17 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:-}
     profiles: [dev]
+  api:
+    build: .
+    profiles: [dev]
+    command: ["uvicorn", "trackside.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-}
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      dev-db:
+        condition: service_healthy
   test-db:
     image: postgres:17-bookworm
     profiles: [test]

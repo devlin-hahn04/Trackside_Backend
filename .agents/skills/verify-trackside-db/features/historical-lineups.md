@@ -16,7 +16,8 @@ earlier GP entry relationships, and does not lose classified drivers who missed 
 
 - Query the seeded PostgreSQL relationships after migration.
 - The automated entries are historical-fixture SQL checks and the actual M2
-  standings/history handlers. HTTP history endpoints are not built yet.
+  standings/history handlers. The HTTP history endpoints are covered separately
+  in [http-api.md](http-api.md).
 
 ## Driving it with Docker Compose and Pytest
 
@@ -44,4 +45,5 @@ Birch, Cedar, Dusk, Echo, both seasons, and the Example Sprint weekend.
 - Missing fictional identities/events must fail with the missing precondition;
   do not change expected results to match an incomplete seed.
 - M2 cases exercise the actual Python handlers, including publication gating and
-  labelled fallback. They do not prove the future HTTP transport or JSON encoding.
+  labelled fallback. They do not prove HTTP transport or JSON encoding without
+  the API recipe.

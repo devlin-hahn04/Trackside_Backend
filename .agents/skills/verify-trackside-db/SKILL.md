@@ -1,14 +1,15 @@
 ---
 name: verify-trackside-db
-description: Verify Trackside's PostgreSQL foundation and production read queries through Docker Compose, Alembic, native handlers, and real PostgreSQL integration tests. Use after schema, migration, query, handler, fixture, environment, or test changes and when Poteto mode needs the project's testing manual.
+description: Verify Trackside's PostgreSQL foundation, production read queries, and read-only HTTP API through Docker Compose, Alembic, native handlers, and real PostgreSQL integration tests. Use after schema, migration, query, handler, API, fixture, environment, or test changes and when Poteto mode needs the project's testing manual.
 ---
 
 # Verify Trackside database
 
 Read [the feature index](features/README.md) before choosing checks. This skill
-covers the implemented Milestone 1 database and Milestone 2 read surface. There is no HTTP server or
-browser UI to drive yet. The existing harness is Docker Compose, Alembic, psql,
-and Pytest. Do not add a wrapper framework or weaken the test-target guard.
+covers the implemented Milestone 1 database, Milestone 2 read surface, and
+Milestone 3 read-only FastAPI surface. The harness is Docker Compose, Alembic,
+psql, and Pytest, with FastAPI TestClient driving the actual ASGI application.
+There is no browser UI. Do not add a wrapper framework or weaken the test-target guard.
 
 Run from the repository root in Windows PowerShell 5.1 with Docker Desktop's
 Linux engine running. No host Python is required. The normal development
@@ -118,8 +119,9 @@ docker compose -p $project --profile test run --rm --no-deps --volume "${evidenc
 if ($LASTEXITCODE -ne 0) { throw 'Trackside database verification failed' }
 ```
 
-Require all collected tests to pass. M1 delivered 135 tests; M1+M2 currently has
-194. These are historical baselines, not fixed success gates. Unexpected skips, zero collected
+Require all collected tests to pass. M1 delivered 135 tests, M1+M2 delivered 194,
+and M1–M3 delivered 236, including 42 API cases. These are historical baselines,
+not fixed success gates. Unexpected skips, zero collected
 tests, or a failed target guard are not a pass.
 
 `tests/conftest.py` checks the URL and connected database/role/cluster/version/
@@ -133,6 +135,12 @@ verified. Production handlers open real connections into that schema. Do not
 weaken the admin guard's query-option rejection or point handlers at development
 to make a query test pass. `db.read_connection()` starts the read-only snapshot;
 callers do not need a second `connection.transaction()` block.
+
+For M3, `tests/test_api.py` sends requests through the real FastAPI app and those
+guarded application connections. Run its focused recipe in
+[HTTP API](features/http-api.md), then the full suite. Database/query tests alone
+do not prove HTTP status codes, JSON types, or generated OpenAPI. The development
+`api` service is not a verification target; do not start it or `dev-db` for tests.
 
 After driving, inspect cleanup side effects before stopping PostgreSQL:
 
@@ -163,8 +171,11 @@ record that fact and `git status --short` rather than inventing a commit ID.
 Use the real CLI and PostgreSQL. Mocked connection identities test the refusal
 boundary only; they are not database integration proof. Fixture joins and
 synthetic write transactions prove storage behavior. M2 tests also call the real
-DAO and handlers and interleave real writers with handler reads. Neither proves
-HTTP/JSON, DNS results, source completeness, ingestion freshness, or authentication.
+DAO and handlers and interleave real writers with handler reads. M3 API tests
+prove HTTP/JSON and OpenAPI behavior against the real app and PostgreSQL. They
+inject a real statement timeout and connection refusal to check sanitized 503
+responses and cleanup. These checks do not prove race results/DNS participation,
+external source completeness, ingestion freshness, or authentication.
 `test_representative_plans` records full JSON EXPLAIN trees for the actual WDC,
 WCC, and next-race SQL in JUnit properties. Treat plans as diagnostics, not
 benchmarks or additional behavioral coverage; do not assert exact planner nodes.

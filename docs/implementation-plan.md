@@ -1,6 +1,6 @@
 # Trackside-API implementation plan and engineering review
 
-Status: MILESTONES 1 AND 2 IMPLEMENTED AND VERIFIED. T1–T5 are complete; M3 has not started. The engineering-review baseline below predates implementation. Its historical gstack logging failure is separate from the working application toolchain.
+Status: MILESTONES 1–3 IMPLEMENTED AND VERIFIED. T1–T6 are complete. The engineering-review baseline below predates implementation; delivery records document the actual checks. Its historical gstack logging failure is separate from the working application toolchain.
 Date: 2026-12-28
 Branch: main (no commits yet)
 Review target: `docs/db-design-walkthrough.md` and the architecture agreed in this conversation.
@@ -72,7 +72,7 @@ Define local development/test database separation, environment examples, a manua
 
 Implement SQL for explicit-season selection, latest and historical WDC/WCC, GP entry/fallback display, constructor lineups, calendar, and next-race selection. Test against synthetic PostgreSQL records before HTTP wiring.
 
-### M3 — Read-only FastAPI surface
+### M3 — Read-only FastAPI surface (complete)
 
 Expose the verified queries through the agreed flat Router–Handler–DAO structure. Define explicit JSON envelopes, error behavior, database lifetime, and headless API/PostgreSQL integration tests. Exact contracts are reviewed below before being marked final.
 
@@ -561,7 +561,7 @@ Synthesized from this review's specification gaps and required proof of the appr
   - Files: `src/trackside/db.py`, `src/trackside/handlers.py`, `tests/test_transactions.py`.
   - Implement read snapshot/lifecycle and test atomic synthetic write publication using separate connections. No production ingestion endpoint or freshness engine.
   - Verify: `pytest tests/test_transactions.py`; deterministic writer failure, reader snapshot consistency, and clean rollback/close.
-- [ ] **T6 (P1; human ~3–5h / agent ~1–2h) — Read API and wire contracts**
+- [x] **T6 (P1; human ~3–5h / agent ~1–2h) — Read API and wire contracts**
   - Surfaced by: A2/A3/A4 and F6.
   - Files: `src/trackside/main.py`, `routes.py`, `handlers.py`, `schemas.py`, `tests/test_api.py`, `README.md`.
   - Implement the listed read routes with required season, explicit publication state, decimal strings, nulls, unknown-resource errors, and actual PostgreSQL-backed HTTP tests.
@@ -723,7 +723,56 @@ The verification skill and feature map now cover actual M2 queries, calendar
 selection, and handler/read-context concurrency. M3 HTTP, ingestion/source policy,
 and cloud deployment remain unimplemented.
 
-## GSTACK REVIEW REPORT
+## Milestone 3 delivery record
+
+`src/trackside/main.py`, `routes.py`, and `schemas.py` expose the nine agreed
+read-only GET routes. No SQL, handler, fixture, schema, or migration change was
+needed. The Router–Handler–DAO structure and migration `0001` remain intact.
+
+- Synchronous routes validate required season, optional supported round, and
+  bounded IDs before calling the existing handlers. Pydantic models declare
+  typed envelopes, rows, classifications, timestamps, and explicit nulls.
+- Exact finite NUMERIC/Decimal points serialize as decimal strings without
+  rounding. Both WDC and WCC round-trip values beyond binary float precision,
+  including negative corrections. Populated NUMERIC coordinates are strings too.
+- Known unpublished selections return 200 with `not_published` and empty data;
+  known empty collections are available, and no next-race candidate is null.
+- Missing resources return 404 with `{"error":{"code":"season_not_found"}}`
+  or the corresponding round/driver/constructor code. Invalid inputs retain
+  FastAPI's standard 422 response. Operational/interface failures, including
+  statement cancellation, return sanitized 503 `database_unavailable`; SQL
+  programming errors remain 500 rather than invented empty success.
+- Each handler still closes its read snapshot/connection before serialization.
+  The app creates no startup connection pool and runs no migrations or seed.
+- Pinned FastAPI 0.115.14, Pydantic 2.11.7, Uvicorn 0.35.0, and test-only HTTPX
+  0.28.1 resolved successfully in Python 3.12.16. `pip check` found no broken
+  requirements. Compose adds a dev-profile API bound to `127.0.0.1:8000`, using
+  explicit `DATABASE_URL` and waiting for healthy `dev-db`.
+
+Independent parent verification used owned project
+`trackside-verify-bba9036ecaad` with PostgreSQL 17 on tmpfs, no host DB port or
+development service. The focused API run passed **42 tests**; the complete
+M1–M3 suite passed **236 tests**, with no failures, errors, or skips. The checks
+include generated OpenAPI, real statement-timeout cancellation and connection
+refusal, 500 programming-error behavior, and closed connections on exit. One
+third-party Starlette/AnyIO deprecation warning appeared; it did not fail tests.
+
+A separate smoke probe launched the actual Uvicorn entry point inside the test
+image and used TCP HTTP requests against the isolated migrated database.
+`/api/v1/seasons`, `/openapi.json` (nine paths), and `/docs` returned 200. The
+empty public test schema produced the expected available empty seasons list.
+The probe terminated its server; no development API was started.
+
+Evidence is retained in `.artifacts/verification/bba9036ecaad/`, including the
+command/result record, API/full-suite JUnit, and summary. Inspection confirmed
+zero temporary test schemas and public revision `0001`; owned containers and
+network were removed. The verification manual now includes an HTTP API recipe.
+
+This proves the local read API, not frontend/scraper integration, external source
+accuracy, production ingestion, authentication, cloud deployment, or production
+performance. No commit or PR was requested or created for this milestone.
+
+## GSTACK REVIEW REPORT (historical planning baseline)
 
 | Review | Trigger | Why | Runs | Status | Findings |
 |--------|---------|-----|------|--------|----------|

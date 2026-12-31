@@ -15,8 +15,8 @@ featured until both completion and post-race standings publication are confirmed
 ## How to get to it (user POV)
 
 - Call `trackside.handlers.get_calendar(season)` or `get_next_race(season)`.
-- Existing production-query integration cases drive both functions. There is no
-  HTTP route or live race-status feed in this milestone.
+- Existing production-query integration cases drive both functions. Their HTTP
+  routes are covered in [http-api.md](http-api.md); there is no live race-status feed.
 
 ## Driving it with Docker Compose and Pytest
 
