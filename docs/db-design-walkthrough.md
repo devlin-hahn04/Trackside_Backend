@@ -341,7 +341,7 @@ These can be added if the application needs them. They are not required to displ
 
 ## 11. Local validation and implementation status
 
-Milestone 1 implements the schema and synthetic fixtures. Milestone 2 implements production read queries, native handlers, and consistent read snapshots, tested against real PostgreSQL 17 with Python 3.12 in Docker. See [README.md](../README.md) for setup, handler signatures, and test commands. HTTP, scraper, and frontend integration remain later milestones.
+Milestone 1 implements the schema and synthetic fixtures. Milestone 2 implements production read queries, native handlers, and consistent read snapshots. Milestone 3 adds nine read-only FastAPI routes, typed JSON envelopes, and PostgreSQL-backed HTTP tests. The runtime is PostgreSQL 17 with Python 3.12 in Docker. See [README.md](../README.md) for setup, routes, handler signatures, and test commands. Scraper and frontend integration remain deferred.
 
 The database and read-layer checks cover:
 
@@ -359,7 +359,8 @@ The database and read-layer checks cover:
 - Calendar revisions and the production next-race selection rule, including completed events held until post-race publication.
 - Actual handler reads that remain consistent when an independent writer commits between metadata and payload queries.
 - Managed read contexts that reject writes, preserve exact values and schema options, enforce deadlines, and close on success or error.
+- HTTP validation, publication-aware 200 responses, resource-specific 404 errors, sanitized database-unavailable 503 errors, exact decimal strings, and explicit JSON nulls.
 
 The [implementation plan and engineering review](implementation-plan.md) locks the flat Router–Handler–DAO structure, schema/classification rules, decimal representation, response states, untimed-postponement behavior, transaction boundaries, and test sequence. Source freshness and ingestion mechanics remain deferred; the schema alone does not guarantee them.
 
-The schema and production Python read layer are implemented. Handler results retain native `Decimal`, aware timestamps, and `None`; HTTP/JSON serialization belongs to Milestone 3. No new tables or migration were needed for M2, so the ER diagram remains unchanged. API and ingestion work remain in the [implementation plan](implementation-plan.md).
+The schema, production Python read layer, and read-only HTTP API are implemented. Handler results retain native `Decimal`, aware timestamps, and `None`; Pydantic serializes the API responses. No new tables or migration were needed for M2 or M3, so the ER diagram remains unchanged. Delivery records and deferred ingestion work remain in the [implementation plan](implementation-plan.md).

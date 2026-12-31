@@ -1,6 +1,7 @@
 # Trackside verification map
 
-This is the maintained map for the database foundation and production read layer. Read
+This is the maintained map for the database foundation, production read layer,
+and read-only HTTP API. Read
 [SKILL.md](../SKILL.md) for launch, doctor, evidence, and cleanup. Each feature
 recipe uses that run's concrete `$project` and `$evidence` values.
 
@@ -18,8 +19,8 @@ recipe uses that run's concrete `$project` and `$evidence` values.
 - Use named tests/files below. Do not replace a failing journey with a convenient
   passing test or remove a seed precondition to get green.
 - Check exit codes immediately. Record feature IDs, actions, and observed state.
-- Full verification runs all six current test files; feature selection alone is
-  partial proof. Later HTTP routes need new feature entries.
+- Full verification runs all seven current test files, including `test_api.py`;
+  feature selection alone is partial proof.
 - Use distinct JUnit filenames for focused runs so evidence is not overwritten.
 - Missing fixtures/preconditions are failures with a reason in the feature's
   Gotchas, not permission to weaken assertions.
@@ -39,3 +40,6 @@ recipe uses that run's concrete `$project` and `$evidence` values.
   selection states, historical display fallback, and native result contracts.
 - [Calendar selection](calendar-selection.md) — actual calendar/next-race handlers,
   rescheduling, held current events, and no-candidate behavior.
+- [HTTP API](http-api.md) — all nine read routes, request validation, publication
+  states, resource errors, exact JSON decimals, OpenAPI, database failures, and
+  connection cleanup against real PostgreSQL.

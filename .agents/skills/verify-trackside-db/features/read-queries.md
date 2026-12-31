@@ -19,7 +19,8 @@ joined championship records with truthful publication and GP-entry states.
 - `wcc` — exact independent totals and classification order survive corrections.
 - `entries` — constructor defaults match the standings round; driver history and
   season-driver lists expose only published entries/standings.
-- `native-contract` — Decimal/datetime/None values remain native until M3 serialization.
+- `native-contract` — Decimal/datetime/None values remain native in handlers;
+  the HTTP boundary serializes them separately.
 
 ## How to get to it (user POV)
 
@@ -28,7 +29,8 @@ joined championship records with truthful publication and GP-entry states.
   supplies season-specific team identities/branding. Calendar and next-race
   behavior is mapped separately in [calendar-selection.md](calendar-selection.md).
 - The supported harness calls those exact functions against guarded seeded
-  PostgreSQL, not copied SQL or a fake endpoint. No HTTP server exists yet.
+  PostgreSQL, not copied SQL or a fake endpoint. HTTP serialization and status
+  checks are mapped in [http-api.md](http-api.md).
 
 ## Driving it with Docker Compose and Pytest
 
